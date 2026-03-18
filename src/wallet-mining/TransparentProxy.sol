@@ -27,7 +27,7 @@ contract TransparentProxy is ERC1967Proxy {
 
     function _fallback() internal override {
         if (isUpgrader(msg.sender)) {
-            require(msg.sig == bytes4(keccak256("upgradeToAndCall(address, bytes)")));
+            require(msg.sig == bytes4(keccak256("upgradeToAndCall(address,bytes)")));
             _dispatchUpgradeToAndCall();
         } else {
             super._fallback();
