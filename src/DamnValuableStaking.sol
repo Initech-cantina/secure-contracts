@@ -17,16 +17,28 @@ contract DamnValuableStaking is ERC20 {
 
     uint256 private _rewardPerToken;
 
+    /// @notice Dedicated reward reserve — only tokens deposited via fundRewards() are available for claim().
+    uint256 public rewardReserve;
+
     error InvalidAmount();
     error InvalidRate();
 
     event RewardUpdated(address staker, uint256 rewards, uint256 rewardPerToken);
+    event RewardsFunded(address funder, uint256 amount);
 
     constructor(DamnValuableToken _dvt, uint256 _rate) ERC20("Damn Valuable Staked Token", "stDVT", 18) {
         if (_rate == 0) revert InvalidRate();
         token = _dvt;
         rate = _rate;
         lastUpdate = block.timestamp;
+    }
+
+    /// @notice Deposit tokens into the reward reserve (separate from staked principal).
+    function fundRewards(uint256 amount) external {
+        if (amount == 0) revert InvalidAmount();
+        rewardReserve += amount;
+        token.transferFrom(msg.sender, address(this), amount);
+        emit RewardsFunded(msg.sender, amount);
     }
 
     function _updateReward(address staker) private {
@@ -55,7 +67,8 @@ contract DamnValuableStaking is ERC20 {
     }
 
     function transferFrom(address sender, address recipient, uint256 amount) public override returns (bool) {
-        _updateReward(msg.sender);
+        // Fix: checkpoint the sender (token owner), not msg.sender (spender)
+        _updateReward(sender);
         _updateReward(recipient);
         return super.transferFrom(sender, recipient, amount);
     }
@@ -74,10 +87,16 @@ contract DamnValuableStaking is ERC20 {
         _updateReward(msg.sender);
         uint256 reward = rewards[msg.sender];
         if (reward > 0) {
-            delete rewards[msg.sender];
-            token.transfer(msg.sender, reward);
+            // Cap the payout to the available reward reserve so principal is never consumed
+            uint256 payout = reward > rewardReserve ? rewardReserve : reward;
+            if (payout > 0) {
+                rewards[msg.sender] = reward - payout;
+                rewardReserve -= payout;
+                token.transfer(msg.sender, payout);
+            }
+            return payout;
         }
-        return reward;
+        return 0;
     }
 
     function rewardsPerToken() public view returns (uint256) {
