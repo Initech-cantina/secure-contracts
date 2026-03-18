@@ -100,12 +100,18 @@ contract FreeRiderNFTMarketplace is ReentrancyGuard {
 
         --offersCount;
 
-        // transfer from seller to buyer
-        DamnValuableNFT _token = token; // cache for gas savings
-        _token.safeTransferFrom(_token.ownerOf(tokenId), msg.sender, tokenId);
+        // Clear the offer to prevent repeated purchases
+        delete offers[tokenId];
 
-        // pay seller using cached token
-        payable(_token.ownerOf(tokenId)).sendValue(priceToPay);
+        // Cache seller address before transfer to ensure correct payment recipient
+        DamnValuableNFT _token = token; // cache for gas savings
+        address seller = _token.ownerOf(tokenId);
+
+        // Transfer NFT from seller to buyer
+        _token.safeTransferFrom(seller, msg.sender, tokenId);
+
+        // Pay the original seller (not the new owner)
+        payable(seller).sendValue(priceToPay);
 
         emit NFTBought(msg.sender, tokenId, priceToPay);
     }
