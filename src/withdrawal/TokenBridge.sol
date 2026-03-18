@@ -21,7 +21,7 @@ contract TokenBridge {
     }
 
     function executeTokenWithdrawal(address receiver, uint256 amount) external {
-        if (msg.sender != address(l1Forwarder) || l1Forwarder.getSender() == otherBridge) revert Unauthorized();
+        if (msg.sender != address(l1Forwarder) || l1Forwarder.getSender() != otherBridge) revert Unauthorized();
         totalDeposits -= amount;
         token.transfer(receiver, amount);
     }
