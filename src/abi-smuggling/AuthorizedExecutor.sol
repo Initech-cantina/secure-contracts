@@ -44,12 +44,10 @@ abstract contract AuthorizedExecutor is ReentrancyGuard {
      * @param actionData abi-encoded calldata to execute on the target
      */
     function execute(address target, bytes calldata actionData) external nonReentrant returns (bytes memory) {
-        // Read the 4-bytes selector at the beginning of `actionData`
-        bytes4 selector;
-        uint256 calldataOffset = 4 + 32 * 3; // calldata position where `actionData` begins
-        assembly {
-            selector := calldataload(calldataOffset)
-        }
+        // Read the 4-bytes selector from the ABI-decoded actionData parameter directly,
+        // rather than from a fixed calldata offset, to prevent ABI smuggling attacks.
+        require(actionData.length >= 4, "Action data too short");
+        bytes4 selector = bytes4(actionData[:4]);
 
         if (!permissions[getActionId(selector, msg.sender, target)]) {
             revert NotAllowed();
