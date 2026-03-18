@@ -205,7 +205,7 @@ contract ShardsNFTMarketplace is IShardsNFTMarketplace, IERC721Receiver, ERC1155
         for (uint256 i = 0; i < _purchases.length; i++) {
             Purchase memory purchase = _purchases[i];
             if (purchase.cancelled) continue;
-            payment += purchase.shards.mulWadUp(purchase.rate);
+            payment += purchase.shards.mulDivDown(_toDVT(offer.price, purchase.rate), offer.totalShards);
             _mint({to: purchase.buyer, id: offer.nftId, value: purchase.shards, data: ""});
             assert(balanceOf(purchase.buyer, offer.nftId) <= offer.totalShards); // invariant
         }
