@@ -81,6 +81,19 @@ contract FreeRiderNFTMarketplace is ReentrancyGuard {
     }
 
     function buyMany(uint256[] calldata tokenIds) external payable nonReentrant {
+        // Compute total payment required upfront to prevent msg.value reuse across iterations
+        uint256 totalRequired;
+        for (uint256 i = 0; i < tokenIds.length; ++i) {
+            uint256 price = offers[tokenIds[i]];
+            if (price == 0) {
+                revert TokenNotOffered(tokenIds[i]);
+            }
+            totalRequired += price;
+        }
+        if (msg.value < totalRequired) {
+            revert InsufficientPayment();
+        }
+
         for (uint256 i = 0; i < tokenIds.length; ++i) {
             unchecked {
                 _buyOne(tokenIds[i]);
@@ -94,18 +107,17 @@ contract FreeRiderNFTMarketplace is ReentrancyGuard {
             revert TokenNotOffered(tokenId);
         }
 
-        if (msg.value < priceToPay) {
-            revert InsufficientPayment();
-        }
-
         --offersCount;
 
-        // transfer from seller to buyer
+        // Cache the seller address before transferring ownership
         DamnValuableNFT _token = token; // cache for gas savings
-        _token.safeTransferFrom(_token.ownerOf(tokenId), msg.sender, tokenId);
+        address seller = _token.ownerOf(tokenId);
 
-        // pay seller using cached token
-        payable(_token.ownerOf(tokenId)).sendValue(priceToPay);
+        // transfer from seller to buyer
+        _token.safeTransferFrom(seller, msg.sender, tokenId);
+
+        // pay seller (using cached seller address, not post-transfer owner)
+        payable(seller).sendValue(priceToPay);
 
         emit NFTBought(msg.sender, tokenId, priceToPay);
     }
