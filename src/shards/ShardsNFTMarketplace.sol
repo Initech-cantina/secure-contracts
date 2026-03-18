@@ -104,8 +104,8 @@ contract ShardsNFTMarketplace is IShardsNFTMarketplace, IERC721Receiver, ERC1155
         nft.safeTransferFrom(address(this), msg.sender, nftId, "");
     }
 
-    function depositFees(bool stake) external {
-        feeVault.deposit(feesInBalance, stake);
+    function depositFees() external {
+        feeVault.deposit(feesInBalance, false);
         feesInBalance = 0;
     }
 
