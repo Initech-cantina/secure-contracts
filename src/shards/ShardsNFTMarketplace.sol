@@ -132,9 +132,9 @@ contract ShardsNFTMarketplace is IShardsNFTMarketplace, IERC721Receiver, ERC1155
                 cancelled: false
             })
         );
-        paymentToken.transferFrom(
-            msg.sender, address(this), want.mulDivDown(_toDVT(offer.price, _currentRate), offer.totalShards)
-        );
+        uint256 cost = want.mulDivDown(_toDVT(offer.price, _currentRate), offer.totalShards);
+        if (cost == 0) revert BadAmount();
+        paymentToken.transferFrom(msg.sender, address(this), cost);
         if (offer.stock == 0) _closeOffer(offerId);
     }
 
