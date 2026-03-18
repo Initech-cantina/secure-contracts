@@ -6,6 +6,10 @@ import {Address} from "@openzeppelin/contracts/utils/Address.sol";
 import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
 import {DamnValuableToken} from "../DamnValuableToken.sol";
 
+interface IFlashLoanBorrower {
+    function onFlashLoan(uint256 amount) external;
+}
+
 contract TrusterLenderPool is ReentrancyGuard {
     using Address for address;
 
@@ -17,7 +21,7 @@ contract TrusterLenderPool is ReentrancyGuard {
         token = _token;
     }
 
-    function flashLoan(uint256 amount, address borrower, address target, bytes calldata data)
+    function flashLoan(uint256 amount, address borrower)
         external
         nonReentrant
         returns (bool)
@@ -25,7 +29,7 @@ contract TrusterLenderPool is ReentrancyGuard {
         uint256 balanceBefore = token.balanceOf(address(this));
 
         token.transfer(borrower, amount);
-        target.functionCall(data);
+        IFlashLoanBorrower(borrower).onFlashLoan(amount);
 
         if (token.balanceOf(address(this)) < balanceBefore) {
             revert RepayFailed();
