@@ -11,6 +11,10 @@ contract SimpleGovernance is ISimpleGovernance {
 
     uint256 private constant ACTION_DELAY_IN_SECONDS = 2 days;
 
+    /// @notice Number of blocks in the past to snapshot votes for proposal eligibility.
+    /// Using a 1-block lookback prevents intra-transaction vote inflation (e.g. flash loans).
+    uint256 private constant VOTE_SNAPSHOT_LOOKBACK = 1;
+
     DamnValuableVotes private _votingToken;
     uint256 private _actionCounter;
     mapping(uint256 => GovernanceAction) private _actions;
@@ -97,9 +101,15 @@ contract SimpleGovernance is ISimpleGovernance {
         return actionToExecute.executedAt == 0 && timeDelta >= ACTION_DELAY_IN_SECONDS;
     }
 
+    /**
+     * @dev Check whether `who` had enough votes at a prior block to propose governance actions.
+     * Uses getPastVotes / getPastTotalSupply (ERC20Votes snapshots) with a 1-block lookback
+     * so that flash-loaned tokens obtained in the current block cannot satisfy the threshold.
+     */
     function _hasEnoughVotes(address who) private view returns (bool) {
-        uint256 balance = _votingToken.getVotes(who);
-        uint256 halfTotalSupply = _votingToken.totalSupply() / 2;
+        uint256 snapshotBlock = block.number - VOTE_SNAPSHOT_LOOKBACK;
+        uint256 balance = _votingToken.getPastVotes(who, snapshotBlock);
+        uint256 halfTotalSupply = _votingToken.getPastTotalSupply(snapshotBlock) / 2;
         return balance > halfTotalSupply;
     }
 }
