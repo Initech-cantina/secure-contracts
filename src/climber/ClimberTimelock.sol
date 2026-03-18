@@ -87,15 +87,15 @@ contract ClimberTimelock is ClimberTimelockBase {
 
         bytes32 id = getOperationId(targets, values, dataElements, salt);
 
-        for (uint8 i = 0; i < targets.length; ++i) {
-            targets[i].functionCallWithValue(dataElements[i], values[i]);
-        }
-
         if (getOperationState(id) != OperationState.ReadyForExecution) {
             revert NotReadyForExecution(id);
         }
 
         operations[id].executed = true;
+
+        for (uint8 i = 0; i < targets.length; ++i) {
+            targets[i].functionCallWithValue(dataElements[i], values[i]);
+        }
     }
 
     function updateDelay(uint64 newDelay) external {
