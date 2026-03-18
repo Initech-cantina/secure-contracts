@@ -24,6 +24,11 @@ contract UnstoppableVault is IERC3156FlashLender, ReentrancyGuard, Owned, ERC462
 
     address public feeRecipient;
 
+    /// @notice Tracks the outstanding flash loan principal so that totalAssets()
+    ///         remains authoritative during the ERC3156 callback, preventing
+    ///         ERC4626 share-price manipulation via deposit/mint.
+    uint256 private _outstandingFlashLoan;
+
     error InvalidAmount(uint256 amount);
     error InvalidBalance();
     error CallbackFailed();
@@ -69,7 +74,7 @@ contract UnstoppableVault is IERC3156FlashLender, ReentrancyGuard, Owned, ERC462
      * @inheritdoc ERC4626
      */
     function totalAssets() public view override nonReadReentrant returns (uint256) {
-        return asset.balanceOf(address(this));
+        return asset.balanceOf(address(this)) + _outstandingFlashLoan;
     }
 
     /**
@@ -83,6 +88,11 @@ contract UnstoppableVault is IERC3156FlashLender, ReentrancyGuard, Owned, ERC462
         if (address(asset) != _token) revert UnsupportedCurrency(); // enforce ERC3156 requirement
         uint256 balanceBefore = totalAssets();
         if (convertToShares(totalSupply) != balanceBefore) revert InvalidBalance(); // enforce ERC4626 requirement
+
+        // Track outstanding principal so totalAssets() remains accurate during callback.
+        // This prevents ERC4626 share-price manipulation via deposit/mint while the
+        // vault's on-chain balance is temporarily reduced.
+        _outstandingFlashLoan = amount;
 
         // transfer tokens out + execute callback on receiver
         ERC20(_token).safeTransfer(address(receiver), amount);
@@ -98,6 +108,10 @@ contract UnstoppableVault is IERC3156FlashLender, ReentrancyGuard, Owned, ERC462
 
         // pull amount + fee from receiver, then pay the fee to the recipient
         ERC20(_token).safeTransferFrom(address(receiver), address(this), amount + fee);
+
+        // Clear outstanding loan tracking before fee transfer
+        _outstandingFlashLoan = 0;
+
         ERC20(_token).safeTransfer(feeRecipient, fee);
 
         return true;
