@@ -36,6 +36,8 @@ contract WalletRegistry is IProxyCreationCallback, Ownable {
     error InvalidOwnersCount(uint256 count);
     error OwnerIsNotABeneficiary();
     error InvalidFallbackManager(address fallbackManager);
+    error InvalidDelegatecallTarget();
+    error InvalidPaymentConfiguration();
 
     constructor(
         address singletonCopyAddress,
@@ -84,6 +86,33 @@ contract WalletRegistry is IProxyCreationCallback, Ownable {
         // Ensure initial calldata was a call to `Safe::setup`
         if (bytes4(initializer[:4]) != Safe.setup.selector) {
             revert InvalidInitialization();
+        }
+
+        // ABI-decode the full Safe.setup parameters to prevent delegatecall abuse.
+        // Safe.setup signature:
+        //   setup(address[] _owners, uint256 _threshold, address to, bytes data,
+        //         address fallbackHandler, address paymentToken, uint256 payment,
+        //         address payable paymentReceiver)
+        (
+            , // address[] memory _owners (validated via getOwners() below)
+            , // uint256 _threshold (validated via getThreshold() below)
+            address to,
+            bytes memory data,
+            , // address fallbackHandler (validated via _getFallbackManager() below)
+            address paymentToken,
+            uint256 payment,
+            // address payable paymentReceiver
+        ) = abi.decode(initializer[4:], (address[], uint256, address, bytes, address, address, uint256, address));
+
+        // Prevent delegatecall during setup — this blocks attackers from executing
+        // arbitrary code (e.g., setting ERC20 allowances) in the Safe's context
+        if (to != address(0) || data.length != 0) {
+            revert InvalidDelegatecallTarget();
+        }
+
+        // Prevent setup payment abuse
+        if (paymentToken != address(0) || payment != 0) {
+            revert InvalidPaymentConfiguration();
         }
 
         // Ensure wallet initialization is the expected
