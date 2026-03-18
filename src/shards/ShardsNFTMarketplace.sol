@@ -123,18 +123,18 @@ contract ShardsNFTMarketplace is IShardsNFTMarketplace, IERC721Receiver, ERC1155
         offer.stock -= want;
         purchaseIndex = purchases[offerId].length;
         uint256 _currentRate = rate;
+        uint256 paidAmount = want.mulDivDown(_toDVT(offer.price, _currentRate), offer.totalShards);
         purchases[offerId].push(
             Purchase({
                 shards: want,
                 rate: _currentRate,
+                paidAmount: paidAmount,
                 buyer: msg.sender,
                 timestamp: uint64(block.timestamp),
                 cancelled: false
             })
         );
-        paymentToken.transferFrom(
-            msg.sender, address(this), want.mulDivDown(_toDVT(offer.price, _currentRate), offer.totalShards)
-        );
+        paymentToken.transferFrom(msg.sender, address(this), paidAmount);
         if (offer.stock == 0) _closeOffer(offerId);
     }
 
@@ -150,8 +150,8 @@ contract ShardsNFTMarketplace is IShardsNFTMarketplace, IERC721Receiver, ERC1155
         if (!offer.isOpen) revert NotOpened(offerId);
         if (purchase.cancelled) revert AlreadyCancelled();
         if (
-            purchase.timestamp + CANCEL_PERIOD_LENGTH < block.timestamp
-                || block.timestamp > purchase.timestamp + TIME_BEFORE_CANCEL
+            block.timestamp < purchase.timestamp + TIME_BEFORE_CANCEL
+                || block.timestamp > purchase.timestamp + TIME_BEFORE_CANCEL + CANCEL_PERIOD_LENGTH
         ) revert BadTime();
 
         offer.stock += purchase.shards;
@@ -160,7 +160,7 @@ contract ShardsNFTMarketplace is IShardsNFTMarketplace, IERC721Receiver, ERC1155
 
         emit Cancelled(offerId, purchaseIndex);
 
-        paymentToken.transfer(buyer, purchase.shards.mulDivUp(purchase.rate, 1e6));
+        paymentToken.transfer(buyer, purchase.paidAmount);
     }
 
     /**
