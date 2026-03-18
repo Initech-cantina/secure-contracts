@@ -96,9 +96,11 @@ contract ShardsNFTMarketplace is IShardsNFTMarketplace, IERC721Receiver, ERC1155
         if (nft.ownerOf(nftId) != address(this)) revert UnknownNFT(nftId);
         uint64 offerId = nftToOffers[nftId];
         Offer memory offer = offers[offerId];
+        if (offerId == 0 || offer.nftId != nftId || offer.totalShards == 0) revert UnknownOffer();
         if (offer.isOpen) revert StillOpen();
 
         delete offers[offerId];
+        delete nftToOffers[nftId];
         _burn(msg.sender, nftId, offer.totalShards);
 
         nft.safeTransferFrom(address(this), msg.sender, nftId, "");
