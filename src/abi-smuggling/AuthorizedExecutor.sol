@@ -10,19 +10,30 @@ abstract contract AuthorizedExecutor is ReentrancyGuard {
 
     bool public initialized;
 
+    /// @notice The address authorized to call setPermissions (set at deployment)
+    address public immutable deployer;
+
     // action identifier => allowed
     mapping(bytes32 => bool) public permissions;
 
     error NotAllowed();
     error AlreadyInitialized();
+    error OnlyDeployer();
 
     event Initialized(address who, bytes32[] ids);
 
+    constructor() {
+        deployer = msg.sender;
+    }
+
     /**
-     * @notice Allows first caller to set permissions for a set of action identifiers
+     * @notice Allows the deployer to set permissions for a set of action identifiers (one-time)
      * @param ids array of action identifiers
      */
     function setPermissions(bytes32[] memory ids) external {
+        if (msg.sender != deployer) {
+            revert OnlyDeployer();
+        }
         if (initialized) {
             revert AlreadyInitialized();
         }
