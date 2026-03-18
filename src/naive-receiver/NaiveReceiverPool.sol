@@ -90,4 +90,10 @@ contract NaiveReceiverPool is Multicall, IERC3156FlashLender {
             return super._msgSender();
         }
     }
+
+    /// @dev Multicall needs to know when the caller is the trusted forwarder
+    /// so it can propagate the authenticated sender to each subcall.
+    function _isForwarder() internal view override returns (bool) {
+        return msg.sender == trustedForwarder;
+    }
 }
