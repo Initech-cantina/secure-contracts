@@ -83,6 +83,7 @@ contract TheRewarderDistributor {
         IERC20 token;
         uint256 bitsSet; // accumulator
         uint256 amount;
+        uint256 currentWordPosition; // track the word position for the current accumulator
 
         for (uint256 i = 0; i < inputClaims.length; i++) {
             inputClaim = inputClaims[i];
@@ -90,14 +91,21 @@ contract TheRewarderDistributor {
             uint256 wordPosition = inputClaim.batchNumber / 256;
             uint256 bitPosition = inputClaim.batchNumber % 256;
 
-            if (token != inputTokens[inputClaim.tokenIndex]) {
+            if (token != inputTokens[inputClaim.tokenIndex] || wordPosition != currentWordPosition) {
+                // Flush the previous accumulator before switching
                 if (address(token) != address(0)) {
-                    if (!_setClaimed(token, amount, wordPosition, bitsSet)) revert AlreadyClaimed();
+                    if (!_setClaimed(token, amount, currentWordPosition, bitsSet)) revert AlreadyClaimed();
                 }
 
-                token = inputTokens[inputClaim.tokenIndex];
-                bitsSet = 1 << bitPosition; // set bit at given position
-                amount = inputClaim.amount;
+                // Reset accumulator when token changes
+                if (token != inputTokens[inputClaim.tokenIndex]) {
+                    token = inputTokens[inputClaim.tokenIndex];
+                    amount = 0;
+                }
+
+                currentWordPosition = wordPosition;
+                bitsSet = 1 << bitPosition;
+                amount += inputClaim.amount;
             } else {
                 bitsSet = bitsSet | 1 << bitPosition;
                 amount += inputClaim.amount;
@@ -105,7 +113,7 @@ contract TheRewarderDistributor {
 
             // for the last claim
             if (i == inputClaims.length - 1) {
-                if (!_setClaimed(token, amount, wordPosition, bitsSet)) revert AlreadyClaimed();
+                if (!_setClaimed(token, amount, currentWordPosition, bitsSet)) revert AlreadyClaimed();
             }
 
             bytes32 leaf = keccak256(abi.encodePacked(msg.sender, inputClaim.amount));
