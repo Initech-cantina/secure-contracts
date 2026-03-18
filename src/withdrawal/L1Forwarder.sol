@@ -36,7 +36,6 @@ contract L1Forwarder is ReentrancyGuard, Ownable {
 
     function forwardMessage(uint256 nonce, address l2Sender, address target, bytes memory message)
         external
-        payable
         nonReentrant
     {
         bytes32 messageId = keccak256(
