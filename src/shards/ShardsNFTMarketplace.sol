@@ -150,8 +150,8 @@ contract ShardsNFTMarketplace is IShardsNFTMarketplace, IERC721Receiver, ERC1155
         if (!offer.isOpen) revert NotOpened(offerId);
         if (purchase.cancelled) revert AlreadyCancelled();
         if (
-            purchase.timestamp + CANCEL_PERIOD_LENGTH < block.timestamp
-                || block.timestamp > purchase.timestamp + TIME_BEFORE_CANCEL
+            block.timestamp < purchase.timestamp + TIME_BEFORE_CANCEL
+                || block.timestamp > purchase.timestamp + TIME_BEFORE_CANCEL + CANCEL_PERIOD_LENGTH
         ) revert BadTime();
 
         offer.stock += purchase.shards;
