@@ -55,7 +55,7 @@ contract DamnValuableStaking is ERC20 {
     }
 
     function transferFrom(address sender, address recipient, uint256 amount) public override returns (bool) {
-        _updateReward(msg.sender);
+        _updateReward(sender);
         _updateReward(recipient);
         return super.transferFrom(sender, recipient, amount);
     }
