@@ -15,6 +15,7 @@ interface IShardsNFTMarketplace {
     struct Purchase {
         uint256 shards;
         uint256 rate;
+        uint256 paid; // exact DVT amount charged in fill()
         uint64 timestamp;
         address buyer;
         bool cancelled;
