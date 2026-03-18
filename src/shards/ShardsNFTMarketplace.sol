@@ -123,18 +123,18 @@ contract ShardsNFTMarketplace is IShardsNFTMarketplace, IERC721Receiver, ERC1155
         offer.stock -= want;
         purchaseIndex = purchases[offerId].length;
         uint256 _currentRate = rate;
+        uint256 paymentAmount = want.mulDivDown(_toDVT(offer.price, _currentRate), offer.totalShards);
         purchases[offerId].push(
             Purchase({
                 shards: want,
                 rate: _currentRate,
+                paid: paymentAmount,
                 buyer: msg.sender,
                 timestamp: uint64(block.timestamp),
                 cancelled: false
             })
         );
-        paymentToken.transferFrom(
-            msg.sender, address(this), want.mulDivDown(_toDVT(offer.price, _currentRate), offer.totalShards)
-        );
+        paymentToken.transferFrom(msg.sender, address(this), paymentAmount);
         if (offer.stock == 0) _closeOffer(offerId);
     }
 
@@ -149,9 +149,12 @@ contract ShardsNFTMarketplace is IShardsNFTMarketplace, IERC721Receiver, ERC1155
         if (msg.sender != buyer) revert NotAllowed();
         if (!offer.isOpen) revert NotOpened(offerId);
         if (purchase.cancelled) revert AlreadyCancelled();
+        // FIX: Enforce waiting period before cancel is allowed, then a bounded cancel window.
+        // Cancel is allowed when: block.timestamp >= purchase.timestamp + TIME_BEFORE_CANCEL
+        //                   AND   block.timestamp <= purchase.timestamp + TIME_BEFORE_CANCEL + CANCEL_PERIOD_LENGTH
         if (
-            purchase.timestamp + CANCEL_PERIOD_LENGTH < block.timestamp
-                || block.timestamp > purchase.timestamp + TIME_BEFORE_CANCEL
+            block.timestamp < purchase.timestamp + TIME_BEFORE_CANCEL
+                || block.timestamp > purchase.timestamp + TIME_BEFORE_CANCEL + CANCEL_PERIOD_LENGTH
         ) revert BadTime();
 
         offer.stock += purchase.shards;
@@ -160,7 +163,8 @@ contract ShardsNFTMarketplace is IShardsNFTMarketplace, IERC721Receiver, ERC1155
 
         emit Cancelled(offerId, purchaseIndex);
 
-        paymentToken.transfer(buyer, purchase.shards.mulDivUp(purchase.rate, 1e6));
+        // FIX: Refund the exact amount that was paid in fill(), not a rate-based formula
+        paymentToken.transfer(buyer, purchase.paid);
     }
 
     /**
@@ -205,7 +209,8 @@ contract ShardsNFTMarketplace is IShardsNFTMarketplace, IERC721Receiver, ERC1155
         for (uint256 i = 0; i < _purchases.length; i++) {
             Purchase memory purchase = _purchases[i];
             if (purchase.cancelled) continue;
-            payment += purchase.shards.mulWadUp(purchase.rate);
+            // FIX: Sum the actual paid amounts instead of using shards * rate
+            payment += purchase.paid;
             _mint({to: purchase.buyer, id: offer.nftId, value: purchase.shards, data: ""});
             assert(balanceOf(purchase.buyer, offer.nftId) <= offer.totalShards); // invariant
         }
